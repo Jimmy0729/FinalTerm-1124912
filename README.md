@@ -1,6 +1,6 @@
 # FinalTerm-1124912 九路圍棋（Web 版）
 
-線上對弈：https://jimmy0729.github.io/FinalTerm_1124912/
+線上對弈： https://jimmy0729.github.io/FinalTerm-1124912/
 
 ## 功能
 - 九路棋盤，完整規則：提子、禁止自殺、打劫、虛手（PASS）、認輸
