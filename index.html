@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinalTerm-1124912 九路圍棋</title>
+  <style>
+:root {
+  --bg: #0b1020;
+  --bg2: #1b2a4a;
+  --panel: rgba(14, 20, 36, .62);
+  --panel2: rgba(255, 255, 255, .06);
+  --field: rgba(6, 10, 20, .55);
+  --btn: rgba(255, 255, 255, .07);
+  --btn-hover: rgba(255, 255, 255, .14);
+  --line: rgba(160, 185, 230, .18);
+  --text: #eef2fa;
+  --muted: #9fb0cc;
+  --accent: #f0c56a;
+  --danger: #d9614c;
+  --board: #dcb06b;
+  --board2: #c99a52;
+  --grid: #3b2a14;
+  --size: min(92vw, 600px);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh;
+  background: linear-gradient(180deg, #070b18 0%, #13203d 45%, #2a3d63 75%, #3d5379 100%) fixed;
+  color: var(--text); overflow-x: hidden;
+  font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+  display: flex; flex-direction: column;
+}
+
+/* ---------- 頂部 ---------- */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--line);
+}
+.topbar h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
+.topbar h1 .hw { color: var(--accent); }
+.topbar h1 small { color: var(--muted); font-size: 13px; font-weight: normal; }
+.audio-ctrl { display: flex; align-items: center; gap: 8px; }
+.chip {
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px;
+}
+.chip.on { border-color: var(--accent); color: var(--accent); }
+#volume { width: 90px; accent-color: var(--accent); }
+
+.layout {
+  flex: 1; display: flex; justify-content: center; align-items: flex-start;
+  gap: 32px; padding: 28px 16px; flex-wrap: wrap;
+}
+
+/* ---------- 棋盤 ---------- */
+.board-wrap { position: relative; }
+.goban {
+  position: relative; width: var(--size); height: var(--size);
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(87deg, rgba(120,70,20,.07) 0 3px, transparent 3px 11px),
+    repeating-linear-gradient(93deg, rgba(255,240,200,.08) 0 2px, transparent 2px 17px),
+    linear-gradient(135deg, #e6bd7a, var(--board) 45%, var(--board2));
+  box-shadow: 0 22px 45px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.15), inset 0 -6px 12px rgba(0,0,0,.15);
+}
+#grid { position: absolute; inset: 0; width: 100%; height: 100%; }
+#grid line { stroke: var(--grid); stroke-width: .03; }
+#grid .border { stroke-width: .06; }
+#grid circle { fill: var(--grid); }
+#grid text { fill: #5a3d18; font-size: .32px; font-weight: bold; text-anchor: middle; dominant-baseline: central; font-family: sans-serif; }
+.layer { position: absolute; inset: 0; }
+.hits div { position: absolute; width: 10%; height: 10%; margin: -5% 0 0 -5%; cursor: pointer; border-radius: 50%; }
+
+/* ---------- 棋子 ---------- */
+.stone {
+  position: absolute; width: 9.4%; height: 9.4%; border-radius: 50%;
+  margin: -4.7% 0 0 -4.7%;
+  box-shadow: 2px 4px 5px rgba(0,0,0,.45);
+  pointer-events: none;
+}
+.stone.b { background: radial-gradient(circle at 35% 30%, #6b6b6b, #1a1a1a 45%, #000 80%); }
+.stone.w { background: radial-gradient(circle at 35% 30%, #fff, #eeebe3 50%, #bdb8ab 95%); }
+.stone.place { animation: place .35s cubic-bezier(.25,1.6,.5,1); }
+@keyframes place {
+  0% { scale: 1.45; opacity: 0; box-shadow: 10px 18px 16px rgba(0,0,0,.25); }
+  100% { scale: 1; opacity: 1; }
+}
+.stone.captured { animation: captured .65s ease-in forwards; z-index: 5; }
+@keyframes captured {
+  0% { scale: 1; opacity: 1; }
+  25% { scale: 1.15; opacity: 1; filter: brightness(1.4); }
+  100% { scale: .4; opacity: 0; translate: 0 -40px; }
+}
+.stone.atari { animation: atari .5s ease-in-out 3; }
+@keyframes atari {
+  50% { box-shadow: 0 0 0 4px rgba(229,72,77,.85), 0 0 18px rgba(229,72,77,.9); }
+}
+/* 最後一手 */
+.stone.last::after {
+  content: ""; position: absolute; inset: 30%; border-radius: 50%;
+  border: 2px solid #e5484d;
+}
+.stone.ghost { opacity: 0; transition: opacity .12s; z-index: 2; box-shadow: none; }
+.stone.ghost.show { opacity: .5; }
+.ripple {
+  position: absolute; width: 9.4%; height: 9.4%; border-radius: 50%; margin: -4.7% 0 0 -4.7%;
+  border: 3px solid rgba(255,255,255,.8); pointer-events: none; z-index: 4;
+  animation: ripple .6s ease-out forwards;
+}
+@keyframes ripple { to { scale: 2.3; opacity: 0; } }
+.shake { animation: shake .3s; }
+@keyframes shake { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+
+/* 計分模式 */
+.stone.dead { opacity: .45; }
+.stone.dead::before {
+  content: "✕"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #e5484d; font-weight: bold; font-size: calc(var(--size) * .045);
+}
+.terr {
+  position: absolute; width: 3.6%; height: 3.6%; margin: -1.8% 0 0 -1.8%;
+  border-radius: 2px; animation: pop .3s ease backwards;
+}
+.terr.b { background: #111; }
+.terr.w { background: #fff; border: 1px solid #888; }
+@keyframes pop { from { scale: 0; } }
+
+.toast {
+  position: absolute; left: 50%; top: -4px; translate: -50% -50%;
+  background: rgba(10,8,6,.92); color: #fff; padding: 14px 28px;
+  border-radius: 10px; font-size: 22px; letter-spacing: 2px; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .25s, scale .25s; scale: .8; z-index: 10;
+  border: 1px solid var(--accent);
+}
+.toast.show { opacity: 1; scale: 1; }
+.toast.red { border-color: #e5484d; color: #ffb3b5; }
+
+/* ---------- 右側面板 ---------- */
+.panel {
+  width: 330px; max-width: 94vw;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 18px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.scores { display: flex; gap: 10px; }
+.player {
+  flex: 1; display: flex; gap: 10px; align-items: center;
+  padding: 10px; border-radius: 10px; border: 2px solid transparent;
+  background: var(--panel2); transition: border-color .3s, box-shadow .3s; min-width: 0;
+}
+.player.turn { border-color: var(--accent); box-shadow: 0 0 14px rgba(217,164,65,.35); }
+.pname { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pcap { font-size: 14px; }
+.pcap b { font-size: 22px; display: inline-block; transition: transform .2s; }
+.pcap b.bump { transform: scale(1.35); color: var(--accent); }
+
+.stone-icon { width: 30px; height: 30px; border-radius: 50%; display: inline-block; flex-shrink: 0; box-shadow: 1px 2px 4px rgba(0,0,0,.5); }
+.stone-icon.black { background: radial-gradient(circle at 35% 30%, #6b6b6b, #000 70%); }
+.stone-icon.white { background: radial-gradient(circle at 35% 30%, #fff, #bdb8ab 90%); }
+.stone-icon.big { width: 58px; height: 58px; }
+.stone-icon.sm { width: 16px; height: 16px; vertical-align: -3px; }
+
+.status {
+  text-align: center; padding: 10px; border-radius: 8px;
+  background: var(--field); font-size: 15px; min-height: 42px;
+}
+.status .spin {
+  display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px;
+  border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.info { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.info b { color: var(--text); }
+
+.scoring {
+  background: var(--panel2); border: 1px solid var(--accent); border-radius: 10px; padding: 12px;
+  animation: pop .3s ease;
+}
+.scoring.hidden { display: none; }
+.score-title { font-weight: bold; margin-bottom: 6px; color: var(--accent); }
+.score-line { font-size: 14px; margin: 3px 0; }
+.score-line b { font-size: 18px; }
+.score-result { margin: 6px 0; font-size: 16px; font-weight: bold; text-align: center; }
+.score-tip { font-size: 12px; color: var(--muted); margin: 4px 0 8px; text-align: center; }
+
+.settings { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; font-size: 13px; color: var(--muted); }
+.settings label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.settings select { width: 100%; }
+select { background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+
+.buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.btn {
+  flex: 1; min-width: 70px; background: var(--btn); color: var(--text); border: 1px solid var(--line);
+  padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 14px;
+  transition: transform .1s, background .2s;
+}
+.btn:hover { background: var(--btn-hover); }
+.btn:active { transform: scale(.96); }
+.btn.primary { background: var(--accent); color: #1b1b1b; border-color: var(--accent); font-weight: bold; }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.danger { color: #ffb4a8; border-color: #5a2e28; }
+.btn.big { font-size: 18px; padding: 12px 40px; flex: none; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.log-wrap { border-top: 1px solid var(--line); padding-top: 10px; }
+.log-title { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.log { margin: 0; padding: 0; list-style: none; max-height: 160px; overflow-y: auto; font-family: Consolas, monospace; font-size: 13px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 6px; }
+.log li { white-space: nowrap; }
+.log .n { color: var(--muted); font-size: 11px; display: inline-block; width: 20px; text-align: right; margin-right: 4px; }
+.log .who { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.log .who.b { background: #000; border: 1px solid #777; }
+.log .who.w { background: #fff; border: 1px solid #aaa; }
+
+/* ---------- 覆蓋層 ---------- */
+.overlay {
+  position: fixed; inset: 0; background: rgba(8,6,4,.72);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 50; backdrop-filter: blur(3px);
+}
+.overlay.show { opacity: 1; pointer-events: auto; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  padding: 26px 30px; min-width: 300px; max-width: 90vw; text-align: center;
+  box-shadow: 0 20px 50px rgba(0,0,0,.6); transform: translateY(20px) scale(.95); transition: transform .3s;
+}
+.overlay.show .card { transform: none; }
+.card h2 { margin: 10px 0; color: var(--accent); line-height: 1.4; }
+.card h3 { margin: 0 0 10px; font-size: 22px; }
+.card p { color: var(--muted); white-space: pre-line; line-height: 1.6; }
+.card .tip { font-size: 12px; }
+.logo { display: flex; justify-content: center; gap: 8px; }
+.logo .stone-icon { animation: bob 2.4s ease-in-out infinite; }
+.logo .stone-icon.white { animation-delay: 1.2s; }
+@keyframes bob { 50% { transform: translateY(-8px); } }
+
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+#confetti i { position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+.foot { text-align: center; color: #6b6052; font-size: 12px; padding: 10px; }
+
+@media (max-width: 720px) {
+  .topbar h1 { font-size: 17px; }
+  .layout { gap: 18px; padding: 14px 6px; }
+}
+
+/* ---------- 形勢判斷 ---------- */
+.est {
+  position: absolute; width: 5.2%; height: 5.2%; margin: -2.6% 0 0 -2.6%;
+  border-radius: 3px; pointer-events: none; animation: pop .35s ease backwards;
+  transition: opacity .3s;
+}
+.est.b { background: rgba(10,10,10,.8); }
+.est.w { background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.stone.weak { opacity: .5; transition: opacity .3s; }
+.btn.on { border-color: var(--accent); color: var(--accent); background: rgba(217,164,65,.12); }
+.est-box { background: var(--field); border-radius: 8px; padding: 8px 10px; animation: pop .3s ease; }
+.est-box.hidden, .chip.hidden { display: none; }
+.est-text { font-size: 14px; text-align: center; margin-bottom: 6px; }
+.est-text b { color: var(--accent); }
+.est-bar { height: 10px; border-radius: 5px; background: #eee; overflow: hidden; border: 1px solid #666; }
+.est-bar-b { height: 100%; width: 50%; background: #111; transition: width .6s ease; border-right: 2px solid var(--accent); }
+
+/* ---------- 氣的視覺化 ---------- */
+.lib {
+  position: absolute; width: 3%; height: 3%; margin: -1.5% 0 0 -1.5%; border-radius: 50%; z-index: 3;
+  background: #5fe3ff; box-shadow: 0 0 8px 3px rgba(95,227,255,.8);
+  animation: libIn .25s ease backwards, libPulse 1.2s ease-in-out .25s infinite; pointer-events: none;
+}
+.lib.warn { background: #ffb347; box-shadow: 0 0 8px 3px rgba(255,179,71,.85); }
+.lib.danger { background: #ff4d4f; box-shadow: 0 0 10px 4px rgba(255,77,79,.9); animation: libIn .25s ease backwards, libBlink .45s steps(2) .25s infinite; }
+@keyframes libIn { from { scale: 0; } }
+@keyframes libPulse { 50% { scale: 1.35; } }
+@keyframes libBlink { 50% { opacity: .2; } }
+.stone.grp { box-shadow: 0 0 0 3px rgba(95,227,255,.85), 2px 4px 5px rgba(0,0,0,.45); }
+.stone.grp.warn { box-shadow: 0 0 0 3px rgba(255,179,71,.9), 2px 4px 5px rgba(0,0,0,.45); }
+.stone.grp.danger { box-shadow: 0 0 0 3px rgba(255,77,79,.95), 0 0 14px rgba(255,77,79,.8); animation: tremble .15s linear infinite; }
+@keyframes tremble { 25% { translate: -1px 0; } 75% { translate: 1px 0; } }
+.libtag {
+  position: absolute; z-index: 7; pointer-events: none; white-space: nowrap;
+  transform: translate(-50%, -190%); padding: 3px 9px; border-radius: 999px;
+  background: rgba(20,20,20,.88); color: #5fe3ff; font-size: 13px; font-weight: bold;
+  border: 1px solid currentColor; animation: libIn .2s ease;
+}
+.libtag.warn { color: #ffb347; }
+.libtag.danger { color: #ff6b6d; }
+
+/* ---------- 電腦棋士 ---------- */
+.rival { display: flex; gap: 10px; align-items: center; }
+.rival.hidden { display: none; }
+.avatar {
+  font-size: 40px; width: 58px; height: 58px; flex-shrink: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle, #3a3126, #201b15); border: 2px solid var(--line);
+}
+.avatar.bounce { animation: bounceA .5s ease; }
+.avatar.shock { animation: shockA .45s ease; }
+@keyframes bounceA { 40% { transform: translateY(-8px) scale(1.1); } }
+@keyframes shockA { 20%, 60% { transform: translateX(-5px) rotate(-8deg); } 40%, 80% { transform: translateX(5px) rotate(8deg); } }
+.rival-side { flex: 1; min-width: 0; }
+.rival-name { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.rival-mood { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--panel2); color: var(--accent); }
+.bubble {
+  position: relative; background: #f4ead7; color: #2a2118; border-radius: 10px;
+  padding: 7px 11px; font-size: 14px; min-height: 34px;
+}
+.bubble::before {
+  content: ""; position: absolute; left: -7px; top: 12px;
+  border: 7px solid transparent; border-right-color: #f4ead7; border-left: 0;
+}
+.bubble.pop { animation: bubblePop .35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes bubblePop { from { transform: scale(.6); opacity: 0; } }
+
+/* ---------- 屠龍特效 ---------- */
+.stone.doom { animation: doom .1s linear infinite; box-shadow: 0 0 0 3px rgba(255,60,60,.9), 0 0 22px rgba(255,60,60,.9); }
+@keyframes doom { 25% { translate: -2px 1px; } 75% { translate: 2px -1px; } }
+.shard {
+  position: absolute; width: 2.8%; height: 2.8%; margin: -1.4% 0 0 -1.4%; z-index: 8; pointer-events: none;
+  border-radius: 40% 5% 55% 15%;
+  animation: shard 1.3s cubic-bezier(.15,.7,.3,1) forwards;
+}
+.shard.b { background: radial-gradient(circle at 30% 30%, #777, #000); }
+.shard.w { background: radial-gradient(circle at 30% 30%, #fff, #bbb); }
+@keyframes shard { to { translate: var(--dx) var(--dy); rotate: var(--rot); scale: .2; opacity: 0; } }
+.goban.quake { animation: quake .7s cubic-bezier(.36,.07,.19,.97); }
+@keyframes quake {
+  10%, 90% { translate: -2px 1px; } 20%, 80% { translate: 5px -3px; }
+  30%, 50%, 70% { translate: -9px 4px; } 40%, 60% { translate: 9px -4px; }
+}
+.flash { position: absolute; inset: 0; background: #fff; border-radius: 6px; z-index: 9; pointer-events: none; animation: flash .5s ease-out forwards; }
+@keyframes flash { from { opacity: .8; } to { opacity: 0; } }
+.stamp {
+  position: absolute; left: 50%; top: 45%; z-index: 10; pointer-events: none; text-align: center;
+  transform: translate(-50%, -50%); white-space: nowrap;
+  font-family: "Noto Serif TC", "PMingLiU", "Songti TC", serif; font-weight: 900;
+  font-size: calc(var(--size) * .17); color: #d4282c; letter-spacing: 8px;
+  text-shadow: 0 0 2px #fff, 0 0 18px rgba(255,200,120,.9), 4px 6px 0 rgba(0,0,0,.35);
+  animation: stamp 2.2s ease forwards;
+}
+.stamp small { display: block; font-size: .28em; letter-spacing: 3px; color: #fff; text-shadow: 0 2px 6px #000; }
+@keyframes stamp {
+  0% { scale: 3.2; opacity: 0; rotate: -18deg; }
+  14% { scale: .92; opacity: 1; rotate: -8deg; }
+  22% { scale: 1.05; }
+  30%, 78% { scale: 1; opacity: 1; rotate: -8deg; }
+  100% { scale: 1.15; opacity: 0; rotate: -8deg; }
+}
+
+/* ---------- 背景：夜色山水 ---------- */
+.scenery { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.topbar, .layout, .foot { position: relative; z-index: 1; }
+.stars i {
+  position: absolute; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 4px rgba(255,255,255,.9); animation: twinkle ease-in-out infinite;
+}
+@keyframes twinkle { 50% { opacity: .2; transform: scale(.6); } }
+.moon {
+  position: absolute; right: 3.5%; top: 8%; width: 110px; height: 110px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffbe9, #f6e7b8 45%, #e0c98a 100%);
+  box-shadow: 0 0 40px 12px rgba(255,236,180,.35), 0 0 140px 60px rgba(255,226,150,.12);
+  animation: moonGlow 6s ease-in-out infinite;
+}
+.moon::after {   /* 月面陰影 */
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle at 62% 58%, rgba(170,150,100,.35) 0 9%, transparent 10%),
+    radial-gradient(circle at 35% 66%, rgba(170,150,100,.25) 0 6%, transparent 7%),
+    radial-gradient(circle at 55% 30%, rgba(170,150,100,.22) 0 5%, transparent 6%);
+}
+@keyframes moonGlow { 50% { box-shadow: 0 0 55px 18px rgba(255,236,180,.45), 0 0 170px 80px rgba(255,226,150,.16); } }
+.mountains { position: absolute; left: -3%; bottom: 0; width: 106%; height: 62vh; }
+.mist {
+  position: absolute; left: -40%; width: 180%; height: 22vh; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(200,215,240,.22), transparent 65%);
+  filter: blur(14px); animation: drift linear infinite alternate;
+}
+.mist.m1 { bottom: 26vh; animation-duration: 38s; }
+.mist.m2 { bottom: 14vh; animation-duration: 52s; animation-delay: -20s; opacity: .8; }
+.mist.m3 { bottom: 2vh; animation-duration: 45s; animation-delay: -10s; height: 18vh; }
+@keyframes drift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+
+/* 毛玻璃面板與頂部 */
+.panel { backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+.topbar { background: linear-gradient(180deg, rgba(5,8,18,.55), transparent); border-bottom-color: transparent; }
+.topbar h1 .hw { text-shadow: 0 0 14px rgba(240,197,106,.45); }
+.goban { box-shadow: 0 30px 60px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.08), inset 0 0 0 2px rgba(255,255,255,.15), inset 0 -6px 12px rgba(0,0,0,.15); }
+.avatar { background: radial-gradient(circle, rgba(60,80,120,.6), rgba(15,22,40,.8)); }
+.card { background: rgba(16,22,40,.9); backdrop-filter: blur(10px); }
+select option { background: #141c30; }
+.foot { color: #8a9bbb; }
+.btn.primary { color: #1b1b1b; }
+.status, .est-box { backdrop-filter: blur(4px); }
+
+</style>
+</head>
+<body>
+  <!-- 背景：夜色山水（星空、月亮、三層山巒、流動雲霧） -->
+  <div class="scenery" aria-hidden="true">
+    <div id="stars" class="stars"></div>
+    <div class="moon"></div>
+    <svg id="mountains" class="mountains" viewBox="0 0 1600 600" preserveAspectRatio="none"></svg>
+    <div class="mist m1"></div><div class="mist m2"></div><div class="mist m3"></div>
+  </div>
+  <header class="topbar">
+    <h1><span class="hw">FinalTerm-1124912</span> 九路圍棋 <small>Go 9×9 Web 版</small></h1>
+    <div class="audio-ctrl">
+      <button id="btnBgm" class="chip on" title="背景音樂">♪ 音樂</button>
+      <button id="btnSfx" class="chip on" title="音效">🔊 音效</button>
+      <button id="btnCustom" class="chip" title="選擇電腦裡的音檔當背景音樂（只在本機播放）">🎵 自訂音樂</button>
+      <button id="btnCustomOff" class="chip hidden" title="改回預設背景音樂">↺ 預設</button>
+      <input id="fileMusic" type="file" accept="audio/*" hidden>
+      <input id="volume" type="range" min="0" max="100" value="60" title="音量">
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="board-wrap">
+      <div id="goban" class="goban">
+        <svg id="grid" viewBox="0 0 10 10" aria-hidden="true"></svg>
+        <div id="terr" class="layer"></div>
+        <div id="est" class="layer"></div>
+        <div id="libs" class="layer"></div>
+        <div id="fx" class="layer"></div>
+        <div id="stones" class="layer"></div>
+        <div id="ghost" class="stone ghost"></div>
+        <div id="hits" class="layer hits"></div>
+      </div>
+      <div id="toast" class="toast"></div>
+    </section>
+
+    <aside class="panel">
+      <div class="scores">
+        <div class="player" id="pBlack">
+          <span class="stone-icon black"></span>
+          <div>
+            <div class="pname" id="nameBlack">黑棋（你）</div>
+            <div class="pcap">提子 <b id="capBlack">0</b></div>
+          </div>
+        </div>
+        <div class="player" id="pWhite">
+          <span class="stone-icon white"></span>
+          <div>
+            <div class="pname" id="nameWhite">白棋（電腦）</div>
+            <div class="pcap">提子 <b id="capWhite">0</b></div>
+          </div>
+        </div>
+      </div>
+      <div id="rival" class="rival">
+        <div id="avatar" class="avatar">🙂</div>
+        <div class="rival-side">
+          <div class="rival-name">電腦棋士 <span id="rivalMood" class="rival-mood">準備中</span></div>
+          <div id="bubble" class="bubble">請多指教！</div>
+        </div>
+      </div>
+      <div id="status" class="status">請按「開始對局」</div>
+      <div class="info">
+        <span>第 <b id="moveNum">0</b> 手</span>
+        <span>貼目 <b>7.5</b></span>
+        <span id="winrateBox">電腦勝率 <b id="winrate">—</b></span>
+      </div>
+      <div id="estBox" class="est-box hidden">
+        <div class="est-text" id="estText">形勢判斷中…</div>
+        <div class="est-bar"><div id="estBar" class="est-bar-b"></div></div>
+      </div>
+
+      <!-- 計分模式 -->
+      <div id="scoringBox" class="scoring hidden">
+        <div class="score-title">⚖️ 數子計分</div>
+        <div class="score-line"><span class="stone-icon black sm"></span> 黑 <b id="scB">0</b> 子</div>
+        <div class="score-line"><span class="stone-icon white sm"></span> 白 <b id="scW">0</b> 子（含貼目 7.5）</div>
+        <div id="scResult" class="score-result"></div>
+        <p class="score-tip">點選棋串可標記／取消死子</p>
+        <div class="buttons">
+          <button id="btnConfirm" class="btn primary">確認結果</button>
+          <button id="btnResume" class="btn">繼續對局</button>
+        </div>
+      </div>
+
+      <div class="settings">
+        <label>模式
+          <select id="selMode">
+            <option value="ai">玩家 vs 電腦</option>
+            <option value="pvp">雙人對戰</option>
+          </select>
+        </label>
+        <label>難度
+          <select id="selLevel">
+            <option value="0">入門</option>
+            <option value="1" selected>普通</option>
+            <option value="2">困難</option>
+            <option value="3">高手</option>
+          </select>
+        </label>
+        <label>我執
+          <select id="selColor">
+            <option value="1">黑棋（先手）</option>
+            <option value="2">白棋（後手）</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="buttons">
+        <button id="btnPass" class="btn">虛手 PASS</button>
+        <button id="btnUndo" class="btn">悔棋</button>
+        <button id="btnResign" class="btn">認輸</button>
+        <button id="btnEst" class="btn" title="顯示雙方目前的地盤與領先目數">形勢判斷</button>
+      </div>
+      <div class="buttons">
+        <button id="btnRestart" class="btn primary">重新開始</button>
+        <button id="btnExit" class="btn danger">離開</button>
+      </div>
+
+      <div class="log-wrap">
+        <div class="log-title">棋譜</div>
+        <ol id="log" class="log"></ol>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 開始畫面 -->
+  <div id="startScreen" class="overlay show">
+    <div class="card start">
+      <div class="logo"><span class="stone-icon black big"></span><span class="stone-icon white big"></span></div>
+      <h2>FinalTerm-1124912<br>九路圍棋</h2>
+      <p>黑白輪流落子，圍住對方棋子使其無氣即可提子。<br>雙方連續虛手後數子，子多者勝（白棋貼 7.5 目）。</p>
+      <button id="btnStart" class="btn primary big">開始對局</button>
+      <p class="tip">模式、難度、先後手可在右側面板調整，變更後按「重新開始」生效</p>
+    </div>
+  </div>
+
+  <div id="modal" class="overlay">
+    <div class="card">
+      <h3 id="modalTitle"></h3>
+      <p id="modalMsg"></p>
+      <div id="modalBtns" class="buttons"></div>
+    </div>
+  </div>
+
+  <div id="byeScreen" class="overlay">
+    <div class="card start">
+      <h2>感謝對弈！</h2>
+      <p>遊戲已結束，可以關閉此分頁。</p>
+      <button id="btnBack" class="btn primary">回到遊戲</button>
+    </div>
+  </div>
+
+  <div id="confetti"></div>
+  <footer class="foot">FinalTerm-1124912 鄭翔澤 · 九路圍棋 Web</footer>
+
+  <script>
+/* =========================================================
+ * audio.js — 背景音樂與音效（Web Audio API 即時合成，不需音檔）
+ * 背景音樂：五聲音階（宮調）撥弦旋律 + 低音持續音，營造東方對弈氣氛
+ * ========================================================= */
+const Sound = (() => {
+  let ctx = null, master, bgmGain, sfxGain;
+  let bgmOn = true, sfxOn = true, volume = 0.6;
+  let timer = null, nextTime = 0, step = 0;
+  let customEl = null, customGain = null, customUrl = null;   // 自訂音樂（使用者選的本機音檔）
+
+  function init() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
+    bgmGain = ctx.createGain(); bgmGain.gain.value = 0.4; bgmGain.connect(master);
+    sfxGain = ctx.createGain(); sfxGain.gain.value = 0.9; sfxGain.connect(master);
+  }
+
+  function tone(freq, start, dur, { type = "sine", gain = 0.3, out = sfxGain, attack = 0.005, slideTo = null } = {}) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, start);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, start + dur);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(gain, start + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    o.connect(g); g.connect(out);
+    o.start(start); o.stop(start + dur + 0.05);
+  }
+
+  function noise(start, dur, { gain = 0.3, freq = 3000, q = 1, type = "bandpass" } = {}) {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = gain;
+    src.connect(f); f.connect(g); g.connect(sfxGain);
+    src.start(start);
+  }
+
+  const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+
+  // 撥弦音色（類古箏）：基音 + 八度泛音，快速起音、長衰減
+  function pluck(n, t, gain = 0.2) {
+    tone(midi(n), t, 1.6, { type: "triangle", gain, out: bgmGain, attack: 0.004 });
+    tone(midi(n + 12), t, 0.6, { type: "sine", gain: gain * 0.35, out: bgmGain, attack: 0.003 });
+  }
+
+  // ---------- 背景音樂 ----------
+  const BPM = 66, EIGHTH = 60 / BPM / 2;
+  // D 宮五聲音階：D E F# A B
+  const MEL = [
+    74, null, 76, 78, 81, null, 78, null,   76, null, 74, 71, 74, null, null, null,
+    69, null, 71, 74, 76, null, 74, 76,     78, null, 76, null, 74, null, null, null,
+    81, null, 83, 81, 78, null, 76, null,   78, 81, 78, 76, 74, null, 71, null,
+    69, null, 71, null, 74, 76, 74, null,   71, null, 69, null, 74, null, null, null,
+  ];
+  const BASS = [50, 47, 43, 45, 50, 47, 45, 50];   // 每兩小節換一次
+  function scheduleBgm() {
+    while (nextTime < ctx.currentTime + 0.3) {
+      const s = step % MEL.length;
+      if (s % 8 === 0) {
+        const b = BASS[Math.floor(s / 8) % BASS.length];
+        tone(midi(b - 12), nextTime, EIGHTH * 8, { type: "sine", gain: 0.22, out: bgmGain, attack: 0.3 });
+        tone(midi(b - 5), nextTime, EIGHTH * 8, { type: "sine", gain: 0.07, out: bgmGain, attack: 0.4 });
+      }
+      if (s % 8 === 4) pluck(BASS[Math.floor(s / 8) % BASS.length] + 12, nextTime, 0.08);
+      const m = MEL[s];
+      if (m) pluck(m, nextTime, 0.13);
+      nextTime += EIGHTH;
+      step++;
+    }
+  }
+  function startBgm() {
+    if (!ctx || !bgmOn) return;
+    if (customUrl) { customEl.play().catch(() => {}); return; }
+    if (timer) return;
+    nextTime = ctx.currentTime + 0.1;
+    timer = setInterval(scheduleBgm, 80);
+  }
+  function stopBgm() { clearInterval(timer); timer = null; if (customEl) customEl.pause(); }
+
+  /** 載入本機音檔當背景音樂（只在本機播放，不會上傳） */
+  function setCustom(file) {
+    init();
+    stopBgm();
+    if (!customEl) {
+      customEl = new Audio();
+      customEl.loop = true;
+      customGain = ctx.createGain(); customGain.gain.value = 0.8; customGain.connect(master);
+      ctx.createMediaElementSource(customEl).connect(customGain);
+    }
+    if (customUrl) URL.revokeObjectURL(customUrl);
+    customUrl = URL.createObjectURL(file);
+    customEl.src = customUrl;
+    startBgm();
+  }
+  function clearCustom() {
+    if (!customUrl) return;
+    stopBgm();
+    URL.revokeObjectURL(customUrl); customUrl = null;
+    customEl.removeAttribute("src");
+    startBgm();
+  }
+
+  // ---------- 音效 ----------
+  const sfx = {
+    place() {          // 清脆的落子聲
+      const t = ctx.currentTime;
+      noise(t, 0.035, { gain: 0.9, freq: 3200, q: 1.5 });
+      tone(1100, t, 0.06, { type: "sine", gain: 0.25, slideTo: 500 });
+      tone(160, t, 0.1, { type: "sine", gain: 0.35, slideTo: 80 });
+    },
+    capture(n = 1) {   // 提子：棋子落入棋罐的喀啦聲
+      const t = ctx.currentTime + 0.15;
+      for (let i = 0; i < Math.min(n, 8); i++) {
+        const tt = t + i * 0.06 + Math.random() * 0.02;
+        noise(tt, 0.03, { gain: 0.5, freq: 4500 + Math.random() * 1500, q: 3 });
+        tone(2200 + Math.random() * 600, tt, 0.04, { type: "sine", gain: 0.08 });
+      }
+    },
+    atari() {
+      const t = ctx.currentTime + 0.1;
+      tone(1320, t, 0.18, { type: "sine", gain: 0.18 });
+      tone(1760, t + 0.12, 0.3, { type: "sine", gain: 0.18 });
+    },
+    invalid() {
+      const t = ctx.currentTime;
+      tone(170, t, 0.09, { type: "square", gain: 0.1 });
+      tone(140, t + 0.11, 0.12, { type: "square", gain: 0.1 });
+    },
+    pass() {
+      const t = ctx.currentTime;
+      tone(660, t, 0.18, { type: "sine", gain: 0.22 });
+      tone(494, t + 0.17, 0.3, { type: "sine", gain: 0.22 });
+    },
+    dragon(n = 5) {     // 屠龍：低沉轟鳴 + 鑼 + 碎石聲
+      const t = ctx.currentTime + 0.45;
+      tone(72, t, 1.4, { type: "sine", gain: 0.7, slideTo: 32 });
+      noise(t, 0.5, { gain: 0.8, freq: 350, q: 0.6, type: "lowpass" });
+      tone(196, t + 0.05, 2.4, { type: "sine", gain: 0.25 });
+      tone(293.7, t + 0.05, 2.0, { type: "triangle", gain: 0.1 });
+      for (let i = 0; i < Math.min(n * 2, 16); i++) {
+        const tt = t + 0.05 + i * 0.045 + Math.random() * 0.03;
+        noise(tt, 0.03, { gain: 0.45, freq: 3500 + Math.random() * 3000, q: 3 });
+      }
+      [74, 78, 81, 86].forEach((m, i) => tone(midi(m), t + 0.6 + i * 0.09, 0.5, { type: "triangle", gain: 0.12 }));
+    },
+    click() { tone(1300, ctx.currentTime, 0.04, { type: "sine", gain: 0.1 }); },
+    start() {          // 開局鑼聲
+      const t = ctx.currentTime;
+      tone(110, t, 2.2, { type: "sine", gain: 0.35, attack: 0.01 });
+      tone(220 * 1.01, t, 1.6, { type: "sine", gain: 0.12 });
+      tone(330 * 0.99, t, 1.2, { type: "triangle", gain: 0.06 });
+    },
+    win() {
+      [74, 76, 78, 81, 83, 86].forEach((n, i) =>
+        tone(midi(n), ctx.currentTime + i * 0.12, i === 5 ? 1.2 : 0.3, { type: "triangle", gain: 0.22 }));
+    },
+    lose() {
+      [69, 66, 64, 62].forEach((n, i) =>
+        tone(midi(n), ctx.currentTime + i * 0.25, i === 3 ? 1.2 : 0.35, { type: "sine", gain: 0.22 }));
+    },
+  };
+
+  function play(name, ...args) {
+    if (!ctx || !sfxOn || !sfx[name]) return;
+    sfx[name](...args);
+  }
+
+  return {
+    init, play, startBgm, stopBgm, setCustom, clearCustom,
+    setBgm(on) { bgmOn = on; if (!on) stopBgm(); },
+    setSfx(on) { sfxOn = on; },
+    setVolume(v) { volume = v; if (master) master.gain.value = v; },
+  };
+})();
+
+</script>
+  <script>
+/* =========================================================
+ * engine.js — 九路圍棋規則與電腦 AI
+ * 棋盤：長度 81 的陣列，0 = 空、1 = 黑、2 = 白
+ * 規則：提子、禁止自殺、打劫（簡單劫）、虛手；中國數子法，貼 7.5 目
+ * AI：蒙地卡羅樹搜尋（MCTS + RAVE），模擬對局含「提子／逃叫吃」策略
+ * 整個引擎包在 GoEngineFactory 裡，方便放進 Web Worker 背景運算
+ * ========================================================= */
+function GoEngineFactory() {
+  const N = 9, NN = 81, PASS = 81;
+  const EMPTY = 0, BLACK = 1, WHITE = 2;
+  const KOMI = 7.5;
+  const opp = c => 3 - c;
+
+  const NB = [], DIAG = [];
+  for (let i = 0; i < NN; i++) {
+    const r = Math.floor(i / N), c = i % N, nb = [], dg = [];
+    if (r > 0) nb.push(i - N);
+    if (r < N - 1) nb.push(i + N);
+    if (c > 0) nb.push(i - 1);
+    if (c < N - 1) nb.push(i + 1);
+    for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < N && cc >= 0 && cc < N) dg.push(rr * N + cc);
+    }
+    NB.push(nb); DIAG.push(dg);
+  }
+  const isEdge = i => { const r = Math.floor(i / N), c = i % N; return r === 0 || c === 0 || r === N - 1 || c === N - 1; };
+
+  function newState() {
+    return { board: new Array(NN).fill(EMPTY), toPlay: BLACK, ko: -1, caps: [0, 0, 0], passes: 0, moveNum: 0, last: -1 };
+  }
+  function clone(s) {
+    return { board: s.board.slice(), toPlay: s.toPlay, ko: s.ko, caps: s.caps.slice(), passes: s.passes, moveNum: s.moveNum, last: s.last === undefined ? -1 : s.last };
+  }
+
+  // ---------- 棋串與氣 ----------
+  const mark = new Int32Array(NN), lmark = new Int32Array(NN);
+  let markId = 0;
+  const stack = new Int32Array(NN);
+  function group(board, i) {
+    markId++;
+    const color = board[i], stones = [];
+    let sp = 0, libs = 0, lastLib = -1;
+    stack[sp++] = i; mark[i] = markId;
+    while (sp) {
+      const p = stack[--sp];
+      stones.push(p);
+      for (const n of NB[p]) {
+        const v = board[n];
+        if (v === EMPTY) {
+          if (lmark[n] !== markId) { lmark[n] = markId; libs++; lastLib = n; }
+        } else if (v === color && mark[n] !== markId) {
+          mark[n] = markId; stack[sp++] = n;
+        }
+      }
+    }
+    return { stones, libs, lastLib };
+  }
+
+  /** 檢查是否合法（不改變狀態） */
+  function isLegal(s, idx, c) {
+    if (idx === PASS) return true;
+    if (s.board[idx] !== EMPTY || idx === s.ko) return false;
+    const b = s.board;
+    for (const n of NB[idx]) if (b[n] === EMPTY) return true;
+    for (const n of NB[idx]) {
+      const g = group(b, n);
+      if (b[n] === c && g.libs > 1) return true;
+      if (b[n] !== c && g.libs === 1) return true;
+    }
+    return false;
+  }
+
+  function illegalReason(s, idx, c) {
+    if (s.board[idx] !== EMPTY) return "occupied";
+    if (idx === s.ko) return "ko";
+    return isLegal(s, idx, c) ? null : "suicide";
+  }
+
+  /** 落子（會改變 s）。回傳 { ok, captured, ataris } */
+  function play(s, idx, c = s.toPlay) {
+    if (idx === PASS) {
+      s.passes++; s.ko = -1; s.toPlay = opp(c); s.moveNum++; s.last = PASS;
+      return { ok: true, captured: [], ataris: [] };
+    }
+    if (!isLegal(s, idx, c)) return { ok: false, reason: illegalReason(s, idx, c) };
+    const b = s.board, o = opp(c), captured = [];
+    b[idx] = c;
+    for (const n of NB[idx]) {
+      if (b[n] === o) {
+        const g = group(b, n);
+        if (g.libs === 0) for (const p of g.stones) { b[p] = EMPTY; captured.push(p); }
+      }
+    }
+    const own = group(b, idx);
+    s.ko = (captured.length === 1 && own.stones.length === 1 && own.libs === 1) ? captured[0] : -1;
+    s.caps[c] += captured.length;
+    s.passes = 0; s.toPlay = o; s.moveNum++; s.last = idx;
+    // 被叫吃的對方棋串
+    const ataris = [];
+    const seen = new Set();
+    for (const n of NB[idx]) {
+      if (b[n] === o && !seen.has(n)) {
+        const g = group(b, n);
+        g.stones.forEach(p => seen.add(p));
+        if (g.libs === 1) ataris.push(...g.stones);
+      }
+    }
+    return { ok: true, captured, ataris };
+  }
+
+  /** 是否為 c 的眼（隨機模擬時不要填自己的眼） */
+  function isEye(b, i, c) {
+    for (const n of NB[i]) if (b[n] !== c) return false;
+    let bad = 0;
+    for (const d of DIAG[i]) if (b[d] === opp(c)) bad++;
+    return isEdge(i) ? bad === 0 : bad < 2;
+  }
+
+  // ---------- 計分 ----------
+  /** 快速計分（模擬終局用）：子 + 只被單色包圍的空點 */
+  function quickOwner(b, i) {
+    if (b[i] !== EMPTY) return b[i];
+    let o = 0;
+    for (const n of NB[i]) { if (b[n] === EMPTY) return 0; if (o === 0) o = b[n]; else if (o !== b[n]) return 0; }
+    return o;
+  }
+
+  /** 正式計分：dead 為死子位置集合，回傳雙方得分與每點歸屬 */
+  function scoreArea(board, dead = []) {
+    const b = board.slice();
+    const deadSet = new Set(dead);
+    for (const d of deadSet) b[d] = EMPTY;
+    const owner = new Array(NN).fill(0);
+    const seen = new Uint8Array(NN);
+    for (let i = 0; i < NN; i++) {
+      if (b[i] !== EMPTY) { owner[i] = b[i]; continue; }
+      if (seen[i]) continue;
+      const region = [], q = [i]; seen[i] = 1;
+      let touch = 0;
+      while (q.length) {
+        const p = q.pop(); region.push(p);
+        for (const n of NB[p]) {
+          if (b[n] === EMPTY) { if (!seen[n]) { seen[n] = 1; q.push(n); } }
+          else touch |= b[n];
+        }
+      }
+      const o = touch === 1 ? BLACK : touch === 2 ? WHITE : 0;
+      for (const p of region) owner[p] = o;
+    }
+    let black = 0, white = 0;
+    for (const o of owner) { if (o === BLACK) black++; else if (o === WHITE) white++; }
+    return { black, white: white + KOMI, owner, diff: black - white - KOMI };
+  }
+
+  // ---------- 隨機模擬 ----------
+  const emptyBuf = new Int32Array(NN);
+  function rand(n) { return (Math.random() * n) | 0; }
+
+  /** 啟發式：對方剛下的子附近若有叫吃，優先提子或逃跑 */
+  function tacticalMove(s, last) {
+    if (last < 0 || last === PASS) return -1;
+    const b = s.board, c = s.toPlay;
+    const cand = [last, ...NB[last]];
+    for (const p of cand) {
+      if (b[p] === EMPTY) continue;
+      const g = group(b, p);
+      if (g.libs !== 1) continue;
+      const lib = g.lastLib;
+      if (b[p] === opp(c)) {                     // 提掉對方
+        if (isLegal(s, lib, c)) return lib;
+      } else {                                   // 自己被叫吃 → 長出去
+        if (!isLegal(s, lib, c)) continue;
+        const t = clone(s); play(t, lib, c);
+        if (t.board[lib] === c && group(t.board, lib).libs >= 3) return lib;
+      }
+    }
+    return -1;
+  }
+
+  // ---------- 3×3 棋形（MoGo 模擬對局用的常見好形） ----------
+  // X、O 為雙方顏色，. 空點，空白 = 棋盤外，x = 非 X，o = 非 O，? = 任意；中心為落點
+  const PAT_SRC = [
+    ["XOX", "...", "???"],   // 扳：包夾扳
+    ["XO.", "...", "?.?"],   // 扳：不被切的扳
+    ["XO?", "X..", "x.?"],   // 扳：曲
+    [".O.", "X..", "..."],   // 碰／尖
+    ["XO?", "O.o", "?o?"],   // 斷：沒有保護的斷點
+    ["XO?", "O.X", "???"],   // 斷：被刺的斷點
+    ["?X?", "O.O", "ooo"],   // 斷：衝
+    ["OX?", "o.O", "???"],   // 斷：桂馬
+    ["X.?", "O.?", "   "],   // 邊：追
+    ["OX?", "X.O", "   "],   // 邊：擋邊上的斷
+    ["?X?", "x.O", "   "],   // 邊：擋邊上的連接
+    ["?XO", "x.x", "   "],   // 邊：立
+    ["?OX", "X.O", "   "],   // 邊：斷
+  ];
+  const PAT = new Uint8Array(65536);
+  (function buildPatterns() {
+    const WILD = { "X": [1], "O": [2], ".": [0], " ": [3], "x": [0, 2, 3], "o": [0, 1, 3], "?": [0, 1, 2, 3] };
+    const swap = ch => ({ X: "O", O: "X", x: "o", o: "x" })[ch] || ch;
+    const syms = [];
+    for (const src of PAT_SRC) {
+      let g = src.map(r => r.split(""));
+      for (let k = 0; k < 4; k++) {
+        g = g[0].map((_, c) => g.map(r => r[c]).reverse());          // 旋轉 90°
+        syms.push(g, g.map(r => r.slice().reverse()));                // 加上鏡射
+      }
+    }
+    const all = [];
+    for (const g of syms) { all.push(g); all.push(g.map(r => r.map(swap))); }
+    for (const g of all) {
+      const cells = [g[0][0], g[0][1], g[0][2], g[1][0], g[1][2], g[2][0], g[2][1], g[2][2]];
+      (function rec(k, key) {
+        if (k === 8) { PAT[key] = 1; return; }
+        for (const v of WILD[cells[k]]) rec(k + 1, key * 4 + v);
+      })(0, 0);
+    }
+  })();
+  const OFF8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const NB8 = [];
+  for (let i = 0; i < NN; i++) {
+    const r = Math.floor(i / N), c = i % N;
+    NB8.push(OFF8.map(([dr, dc]) => { const rr = r + dr, cc = c + dc; return rr < 0 || rr >= N || cc < 0 || cc >= N ? -1 : rr * N + cc; }));
+  }
+  function patKey(b, i) {
+    let key = 0;
+    for (const n of NB8[i]) key = key * 4 + (n < 0 ? 3 : b[n]);
+    return key;
+  }
+
+  /** 是否為「自己送吃」：下完後自己的棋串只剩 1 氣且沒有提子 */
+  const libSeen = new Int32Array(NN); let libId = 0;
+  function selfAtari(s, idx, c) {
+    const b = s.board;
+    let empties = 0;
+    for (const n of NB[idx]) if (b[n] === EMPTY) empties++;
+    if (empties >= 2) return 0;
+    for (const n of NB[idx]) if (b[n] === opp(c) && group(b, n).libs === 1) return 0;   // 能提子就不算
+    libId++;
+    let libs = 0, size = 1;
+    libSeen[idx] = libId;
+    for (const n of NB[idx]) if (b[n] === EMPTY && libSeen[n] !== libId) { libSeen[n] = libId; libs++; }
+    for (const n of NB[idx]) {
+      if (b[n] !== c || libSeen[n] === libId) continue;
+      const g = group(b, n);
+      size += g.stones.length;
+      for (const st of g.stones) {
+        libSeen[st] = libId;
+        for (const m of NB[st]) if (b[m] === EMPTY && libSeen[m] !== libId) { libSeen[m] = libId; libs++; if (libs >= 2) return 0; }
+      }
+    }
+    return libs <= 1 ? size : 0;
+  }
+  const okMove = (s, p, c) => {
+    if (!isLegal(s, p, c)) return false;
+    const sa = selfAtari(s, p, c);
+    return !(sa >= 2 || (sa === 1 && Math.random() < 0.5));
+  };
+
+  const candBuf = new Int32Array(8);
+  function patternMove(s, last) {
+    if (last < 0 || last === PASS) return -1;
+    const b = s.board, c = s.toPlay;
+    let n = 0;
+    for (const p of NB8[last]) if (p >= 0 && b[p] === EMPTY && PAT[patKey(b, p)]) candBuf[n++] = p;
+    while (n > 0) {
+      const k = rand(n), p = candBuf[k];
+      if (okMove(s, p, c)) return p;
+      candBuf[k] = candBuf[--n];
+    }
+    return -1;
+  }
+
+  function playout(s, seq, last) {
+    let passes = s.passes >= 2 ? 0 : s.passes;
+    for (let step = 0; step < 220 && passes < 2; step++) {
+      const c = s.toPlay;
+      let mv = Math.random() < 0.9 ? tacticalMove(s, last) : -1;
+      if (mv < 0 && Math.random() < 0.95) mv = patternMove(s, last);
+      if (mv < 0) {
+        let n = 0;
+        for (let i = 0; i < NN; i++) if (s.board[i] === EMPTY) emptyBuf[n++] = i;
+        while (n > 0) {
+          const k = rand(n), p = emptyBuf[k];
+          if (!isEye(s.board, p, c) && okMove(s, p, c)) { mv = p; break; }
+          emptyBuf[k] = emptyBuf[--n];
+        }
+      }
+      if (mv < 0) { play(s, PASS, c); passes++; last = PASS; continue; }
+      play(s, mv, c);
+      if (seq) seq.push(mv, c);
+      passes = 0; last = mv;
+    }
+    let d = -KOMI;
+    for (let i = 0; i < NN; i++) { const o = quickOwner(s.board, i); if (o === BLACK) d++; else if (o === WHITE) d--; }
+    return d;
+  }
+
+  // ---------- MCTS + RAVE ----------
+  // 兩點距離（棋盤上的近似「棋子距離」）
+  const dist = (a, b) => {
+    const dr = Math.abs(Math.floor(a / N) - Math.floor(b / N)), dc = Math.abs(a % N - b % N);
+    return dr + dc + Math.max(dr, dc);
+  };
+  const line = i => Math.min(Math.floor(i / N), i % N, N - 1 - Math.floor(i / N), N - 1 - (i % N));
+  function emptyArea(b, i, r) {
+    const r0 = Math.floor(i / N), c0 = i % N;
+    for (let dr = -r; dr <= r; dr++) for (let dc = -r; dc <= r; dc++) {
+      const rr = r0 + dr, cc = c0 + dc;
+      if (rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr * N + cc] !== EMPTY) return false;
+    }
+    return true;
+  }
+
+  /** 展開節點：每個候選手給「先驗勝負」，讓搜尋先看好棋（參考 Michi / MoGo） */
+  function expand(node, s) {
+    const c = s.toPlay, kids = [], b = s.board, last = s.last;
+    const late = s.moveNum > 40 || s.passes > 0;
+    for (let i = 0; i < NN; i++) {
+      if (b[i] !== EMPTY || isEye(b, i, c) || !isLegal(s, i, c)) continue;
+      let pn = 10, pw = 5;                                       // 中立先驗
+      const t = clone(s); const r = play(t, i, c);
+      const cap = r.captured.length;
+      if (cap) { pn += cap > 1 ? 30 : 15; pw += cap > 1 ? 30 : 15; }
+      const sa = cap ? 0 : selfAtari(s, i, c);
+      if (sa >= 2 || (sa === 1 && !cap)) pn += 10;              // 自己送吃：當作輸
+      else if (r.ataris.length) { pn += 5; pw += 5; }
+      if (last >= 0 && last !== PASS) {
+        if (PAT[patKey(b, i)] && dist(i, last) <= 2) { pn += 10; pw += 10; }   // 好棋形
+        const d = dist(i, last);
+        const bonus = d <= 2 ? 24 : d <= 3 ? 22 : d <= 4 ? 8 : 0;             // 靠近對方上一手
+        pn += bonus; pw += bonus;
+      }
+      if (line(i) <= 1 && emptyArea(b, i, 3)) pn += 10;        // 一、二線且附近無子：通常是壞棋
+      kids.push({ move: i, n: 0, w: 0, pn, pw, an: 0, aw: 0, kids: null });
+    }
+    kids.push({ move: PASS, n: 0, w: 0, pn: 10, pw: late || kids.length < 6 ? 5 : 0.5, an: 0, aw: 0, kids: null });
+    node.kids = kids;
+  }
+
+  // 選擇：先驗 + 實際勝率，與 AMAF（RAVE）勝率加權混合
+  const RAVE_EQ = 3500;
+  function select(node) {
+    let best = null, bv = -Infinity;
+    for (const k of node.kids) {
+      const n = k.n + k.pn, q = (k.w + k.pw) / n;
+      let v = q;
+      if (k.an) {
+        const beta = k.an / (k.an + n + k.an * n / RAVE_EQ);
+        v = beta * (k.aw / k.an) + (1 - beta) * q;
+      }
+      v += Math.random() * 1e-6;
+      if (v > bv) { bv = v; best = k; }
+    }
+    return best;
+  }
+
+  const first = new Int8Array(NN + 1);
+  /**
+   * think(state, { playouts, timeMs })
+   * 回傳 { move, winrate, playouts, ownership }
+   */
+  function think(state, opts = {}) {
+    const maxP = opts.playouts || 3000, maxT = opts.timeMs || 4000;
+    const me = state.toPlay;
+    const root = { move: -1, n: 0, w: 0, kids: null };
+    const own = new Float32Array(NN);
+    const t0 = Date.now();
+    let sims = 0;
+    expand(root, state);
+    while (sims < maxP && (sims & 63 || Date.now() - t0 < maxT)) {
+      const s = clone(state);
+      const path = [root], seq = [];
+      let node = root, last = -1;
+      while (node.kids && node.kids.length) {
+        const k = select(node);
+        seq.push(k.move, s.toPlay);
+        play(s, k.move, s.toPlay);
+        last = k.move;
+        node = k; path.push(k);
+        if (k.n === 0) break;
+      }
+      if (!node.kids && node.n >= 1) expand(node, s);
+      const d = playout(s, seq, last);
+      const winner = d > 0 ? BLACK : WHITE;
+      for (let i = 0; i < NN; i++) { const o = quickOwner(s.board, i); own[i] += o === BLACK ? 1 : o === WHITE ? -1 : 0; }
+      // 反向傳播（含 AMAF）
+      first.fill(0);
+      let ptr = seq.length - 2;
+      for (let k = path.length - 1; k >= 0; k--) {
+        const nd = path[k];
+        const toMove = (k % 2 === 0) ? me : opp(me);   // nd 節點輪到誰（虛手也交替）
+        while (ptr >= 2 * k) { first[seq[ptr]] = seq[ptr + 1]; ptr -= 2; }
+        nd.n++;
+        const ndMover = opp(toMove);
+        if (winner === ndMover) nd.w++;
+        if (nd.kids) for (const ch of nd.kids) {
+          if (ch.move !== PASS && first[ch.move] === toMove) { ch.an++; if (winner === toMove) ch.aw++; }
+        }
+      }
+      sims++;
+    }
+    let best = root.kids[0];
+    for (const k of root.kids) if (k.n > best.n) best = k;
+    for (let i = 0; i < NN; i++) own[i] /= Math.max(sims, 1);
+    return { move: best.move, winrate: best.n ? best.w / best.n : 0.5, playouts: sims, ownership: Array.from(own),
+             stats: root.kids.map(k => [k.move, k.n, k.w]) };
+  }
+
+  /** 只做模擬來估計每點歸屬（正 = 黑、負 = 白），用於判斷死子與形勢 */
+  function ownership(state, n = 1500) {
+    const own = new Float32Array(NN);
+    for (let k = 0; k < n; k++) {
+      const s = clone(state); s.passes = 0;
+      playout(s, null, -1);
+      for (let i = 0; i < NN; i++) { const o = quickOwner(s.board, i); own[i] += o === BLACK ? 1 : o === WHITE ? -1 : 0; }
+    }
+    return Array.from(own, v => v / n);
+  }
+
+  /** 依歸屬估計死子（整串判斷） */
+  function guessDead(board, own) {
+    const dead = [], seen = new Set();
+    for (let i = 0; i < NN; i++) {
+      if (board[i] === EMPTY || seen.has(i)) continue;
+      const g = group(board, i);
+      g.stones.forEach(p => seen.add(p));
+      const avg = g.stones.reduce((a, p) => a + own[p], 0) / g.stones.length;
+      const sign = board[i] === BLACK ? 1 : -1;
+      if (avg * sign < -0.3) dead.push(...g.stones);
+    }
+    return dead;
+  }
+
+  return { N, NN, PASS, EMPTY, BLACK, WHITE, KOMI, NB, opp, newState, clone, group, isLegal, illegalReason, play,
+           scoreArea, think, ownership, guessDead };
+}
+
+if (typeof module !== "undefined") module.exports = GoEngineFactory;
+
+</script>
+  <script>
+/* =========================================================
+ * scenery.js — 背景「夜色山水」：程式產生山巒與星空，滑鼠移動時有視差
+ * ========================================================= */
+(() => {
+  // 固定亂數種子，讓每次開啟的山形都一樣
+  let seed = 20261210;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // 用多個正弦波疊加出自然的山稜線
+  function ridge(base, amp, waves) {
+    const ph = waves.map(() => rnd() * Math.PI * 2);
+    let d = `M0 600 L0 ${base}`;
+    for (let x = 0; x <= 1600; x += 16) {
+      let y = base;
+      waves.forEach(([f, a], k) => { y -= Math.sin(x * f + ph[k]) * a * amp; });
+      d += ` L${x} ${y.toFixed(1)}`;
+    }
+    return d + " L1600 600 Z";
+  }
+  const layers = [
+    { base: 300, amp: 1.0, waves: [[0.003, 70], [0.009, 25], [0.023, 8]], fill: "url(#gFar)", depth: 6 },
+    { base: 390, amp: 1.0, waves: [[0.004, 60], [0.012, 22], [0.031, 7]], fill: "url(#gMid)", depth: 14 },
+    { base: 480, amp: 1.0, waves: [[0.005, 45], [0.016, 18], [0.04, 6]], fill: "url(#gNear)", depth: 26 },
+  ];
+  const svg = document.getElementById("mountains");
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="gFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4f78"/><stop offset="1" stop-color="#1d2944" stop-opacity=".2"/></linearGradient>
+      <linearGradient id="gMid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#243556"/><stop offset="1" stop-color="#121c33" stop-opacity=".5"/></linearGradient>
+      <linearGradient id="gNear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121b2e"/><stop offset=".6" stop-color="#0a101d"/></linearGradient>
+    </defs>` + layers.map((l, i) => `<path class="mt" data-depth="${l.depth}" d="${ridge(l.base, l.amp, l.waves)}" fill="${l.fill}"/>`).join("");
+
+  // 星星
+  const stars = document.getElementById("stars");
+  for (let i = 0; i < 90; i++) {
+    const s = document.createElement("i");
+    s.style.left = rnd() * 100 + "%";
+    s.style.top = rnd() * 55 + "%";
+    const z = 1 + rnd() * 2;
+    s.style.width = s.style.height = z + "px";
+    s.style.animationDelay = rnd() * 4 + "s";
+    s.style.animationDuration = 2 + rnd() * 3 + "s";
+    stars.appendChild(s);
+  }
+
+  // 滑鼠視差：越近的山移動越多
+  const mts = [...svg.querySelectorAll(".mt")];
+  let tx = 0, ty = 0, cx = 0, cy = 0;
+  window.addEventListener("mousemove", e => {
+    tx = e.clientX / innerWidth - 0.5;
+    ty = e.clientY / innerHeight - 0.5;
+  });
+  (function loop() {
+    cx += (tx - cx) * 0.05; cy += (ty - cy) * 0.05;
+    mts.forEach(m => { const d = +m.dataset.depth; m.setAttribute("transform", `translate(${(-cx * d).toFixed(2)} ${(-cy * d * 0.4).toFixed(2)})`); });
+    requestAnimationFrame(loop);
+  })();
+})();
+
+</script>
+  <script>
+/* =========================================================
+ * game.js — 遊戲流程、畫面更新與動畫
+ * ========================================================= */
+(() => {
+  const G = GoEngineFactory();
+  const { N, NN, PASS, EMPTY, BLACK, WHITE } = G;
+  const $ = id => document.getElementById(id);
+  const COLS = "ABCDEFGHJ";                       // 圍棋座標慣例：跳過 I
+  const LEVELS = [
+    { playouts: 400, timeMs: 1500 },              // 入門
+    { playouts: 2000, timeMs: 3500 },             // 普通
+    { playouts: 6000, timeMs: 7000 },             // 困難
+    { playouts: 60000, timeMs: 10000 },           // 高手：多核心平行，最多約 10 秒
+  ];
+
+  // ---------- 狀態 ----------
+  let state, history, mode, level, human, lastMove, phase, busy, dead, started = false;
+  let estOn = false, estTok = 0;                 // 形勢判斷開關
+  let gen = 0;                                     // 重開／悔棋時 +1，讓舊的非同步結果失效
+  const stoneEls = new Array(NN).fill(null);
+  const name = c => c === BLACK ? "黑棋" : "白棋";
+  const posName = i => i === PASS ? "PASS" : COLS[i % N] + (N - Math.floor(i / N));
+  const isAITurn = () => mode === "ai" && state.toPlay !== human && phase === "play";
+  const who = c => mode === "ai" ? (c === human ? "你" : "電腦") : name(c);
+
+  // ---------- 背景運算（多個 Web Worker 平行計算） ----------
+  // 每個 CPU 核心各跑一棵搜尋樹，最後把各自的統計合併（root parallelization）
+  const CORES = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  let workers = [], reqId = 0;
+  const pending = new Map();
+  function makeWorker() {
+    try {
+      const src = `const GoEngineFactory = ${GoEngineFactory.toString()};
+        const G = GoEngineFactory();
+        onmessage = e => {
+          const d = e.data;
+          const r = d.type === "think" ? G.think(d.state, d.opts) : { ownership: G.ownership(d.state, d.n) };
+          postMessage({ id: d.id, ...r });
+        };`;
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      w.onmessage = e => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); p(e.data); } };
+      return w;
+    } catch (e) { return null; }
+  }
+  function send(w, type, payload) {
+    return new Promise(resolve => {
+      const id = ++reqId;
+      if (w) { pending.set(id, resolve); w.postMessage({ id, type, ...payload }); }
+      else setTimeout(() => resolve(type === "think" ? G.think(payload.state, payload.opts)
+                                                     : { ownership: G.ownership(payload.state, payload.n) }), 30);
+    });
+  }
+  async function ask(type, payload) {
+    if (type !== "think" || workers.length <= 1) return send(workers[0] || null, type, payload);
+    const k = workers.length;
+    const opts = { ...payload.opts, playouts: Math.ceil(payload.opts.playouts / k) };
+    const rs = await Promise.all(workers.map(w => send(w, "think", { state: payload.state, opts })));
+    // 合併各棵樹根節點的統計
+    const tot = new Map();
+    for (const r of rs) for (const [m, n, w] of r.stats) {
+      const t = tot.get(m) || [0, 0]; t[0] += n; t[1] += w; tot.set(m, t);
+    }
+    let best = null, bn = -1;
+    for (const [m, [n]] of tot) if (n > bn) { bn = n; best = m; }
+    const [n, w] = tot.get(best);
+    return {
+      move: best, winrate: n ? w / n : 0.5,
+      playouts: rs.reduce((a, r) => a + r.playouts, 0),
+      ownership: rs[0].ownership.map((_, i) => rs.reduce((a, r) => a + r.ownership[i], 0) / k),
+    };
+  }
+  function resetWorker() {
+    for (const w of workers) if (w) w.terminate();
+    pending.clear();
+    workers = [];
+    for (let i = 0; i < CORES; i++) { const w = makeWorker(); if (w) workers.push(w); }
+  }
+
+  // ---------- 棋盤 ----------
+  const pos = i => ({ left: ((i % N) + 1) * 10 + "%", top: (Math.floor(i / N) + 1) * 10 + "%" });
+  function buildBoard() {
+    let svg = "";
+    for (let k = 1; k <= N; k++) {
+      const cls = k === 1 || k === N ? ' class="border"' : "";
+      svg += `<line x1="1" y1="${k}" x2="9" y2="${k}"${cls}/><line x1="${k}" y1="1" x2="${k}" y2="9"${cls}/>`;
+    }
+    for (const [r, c] of [[2, 2], [2, 6], [6, 2], [6, 6], [4, 4]]) svg += `<circle cx="${c + 1}" cy="${r + 1}" r=".09"/>`;
+    for (let k = 0; k < N; k++) {
+      svg += `<text x="${k + 1}" y=".42">${COLS[k]}</text><text x="${k + 1}" y="9.58">${COLS[k]}</text>`;
+      svg += `<text x=".42" y="${k + 1}">${N - k}</text><text x="9.58" y="${k + 1}">${N - k}</text>`;
+    }
+    $("grid").innerHTML = svg;
+    const hits = $("hits");
+    for (let i = 0; i < NN; i++) {
+      const h = document.createElement("div");
+      Object.assign(h.style, pos(i));
+      h.addEventListener("click", () => onPoint(i));
+      h.addEventListener("mouseenter", () => { if (state.board[i] !== EMPTY) showLibs(i); else showGhost(i); });
+      h.addEventListener("mouseleave", () => { hideGhost(); clearLibs(); });
+      hits.appendChild(h);
+    }
+  }
+
+  function makeStone(i, c, animate) {
+    const s = document.createElement("div");
+    s.className = "stone " + (c === BLACK ? "b" : "w") + (animate ? " place" : "");
+    Object.assign(s.style, pos(i));
+    $("stones").appendChild(s);
+    stoneEls[i] = s;
+    return s;
+  }
+
+  /** 依 state 重畫所有棋子（不含動畫） */
+  function syncStones() {
+    for (let i = 0; i < NN; i++) {
+      const v = state.board[i], el = stoneEls[i];
+      const want = v === BLACK ? "b" : v === WHITE ? "w" : null;
+      if (el && (!want || !el.classList.contains(want))) { el.remove(); stoneEls[i] = null; }
+      if (want && !stoneEls[i]) makeStone(i, v, false);
+    }
+    markLast();
+  }
+
+  function markLast() {
+    for (const el of stoneEls) if (el) el.classList.remove("last");
+    if (lastMove >= 0 && lastMove !== PASS && stoneEls[lastMove]) stoneEls[lastMove].classList.add("last");
+  }
+
+  // ---------- 氣的視覺化：滑鼠移到棋子上，顯示整串棋與它的氣 ----------
+  function showLibs(i) {
+    clearLibs();
+    if (!started || phase === "scoring" || state.board[i] === EMPTY) return;
+    const stones = G.group(state.board, i).stones;
+    const libs = new Set();
+    for (const s of stones) for (const n of G.NB[s]) if (state.board[n] === EMPTY) libs.add(n);
+    const lvl = libs.size === 1 ? "danger" : libs.size === 2 ? "warn" : "";
+    stones.forEach(s => { const el = stoneEls[s]; if (el) el.classList.add("grp", ...(lvl ? [lvl] : [])); });
+    const layer = $("libs");
+    [...libs].forEach((p, k) => {
+      const d = document.createElement("div");
+      d.className = "lib " + lvl;
+      Object.assign(d.style, pos(p));
+      d.style.animationDelay = k * 0.04 + "s" + (lvl === "danger" ? ", .25s" : ", " + (0.25 + k * 0.04) + "s");
+      layer.appendChild(d);
+    });
+    const tag = document.createElement("div");
+    tag.className = "libtag " + lvl;
+    tag.textContent = libs.size === 1 ? "只剩 1 氣！" : `${stones.length} 子・${libs.size} 氣`;
+    Object.assign(tag.style, pos(i));
+    if (Math.floor(i / N) === 0) tag.style.transform = "translate(-50%, 90%)";
+    layer.appendChild(tag);
+  }
+  function clearLibs() {
+    $("libs").innerHTML = "";
+    for (const el of stoneEls) if (el) el.classList.remove("grp", "warn", "danger");
+  }
+
+  // ---------- 電腦棋士：表情與台詞 ----------
+  const LINES = {
+    start: ["請多指教！", "九路棋盤，速戰速決吧", "今天手感不錯喔", "讓我看看你的實力"],
+    think: ["嗯……讓我想想", "這手有點難", "算一下……", "有好幾種下法呢"],
+    aiCap: ["謝謝招待～", "這幾顆我收下了", "嘿嘿，吃到了", "不好意思囉"],
+    humanCap: ["啊！我的棋！", "等等，這不算吧？", "好痛……", "被吃掉了……"],
+    aiAtari: ["叫吃！", "小心囉～", "這串快不行了吧？"],
+    humanAtari: ["糟了，被叫吃了", "冷靜……冷靜……", "你好兇喔", "等一下！"],
+    dragonHuman: ["我的大龍啊啊啊！", "不……不可能……", "這是什麼神之一手", "我需要冷靜一下"],
+    dragonAI: ["屠龍成功！", "大龍歸我了", "這就是實力的差距"],
+    big: ["這盤穩了", "你還要繼續嗎？", "形勢不錯呢", "輕鬆輕鬆～"],
+    ahead: ["還不錯", "照計畫進行中", "有點意思"],
+    even: ["勢均力敵", "還有得拚", "接下來是關鍵"],
+    behind: ["情況不妙……", "我要認真了", "讓我扳回來"],
+    lost: ["完了完了", "可以重來嗎？", "手在發抖……"],
+    aiPass: ["我虛手", "沒什麼好下的了", "我覺得可以數子了"],
+    humanPass: ["你虛手了？", "那我再想想", "要結束了嗎？"],
+    undo: ["悔棋？好吧，給你一次機會", "剛剛那手確實不好", "時光倒流～"],
+    aiResign: ["我認輸了，你很強！", "甘拜下風……"],
+    humanResign: ["承讓了！", "下次再來挑戰吧"],
+    aiWin: ["承讓了！", "下得不錯，但還差一點", "GG～"],
+    aiLose: ["下次我一定會贏的！", "你是職業棋士嗎？", "輸得心服口服"],
+  };
+  const MOODS = { big: ["😏", "穩操勝券"], ahead: ["🙂", "略佔優勢"], even: ["🤔", "勢均力敵"], behind: ["😰", "陷入苦戰"], lost: ["😱", "瀕臨崩潰"] };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  let moodKey = "even", lastLine = "";
+  function speak(key, face, anim = "bounce") {
+    if (mode !== "ai") return;
+    lastLine = key;
+    const b = $("bubble");
+    b.textContent = pick(LINES[key]);
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+    if (face) setFace(face, anim);
+  }
+  function setFace(face, anim) {
+    const a = $("avatar");
+    a.textContent = face;
+    a.classList.remove("bounce", "shock"); void a.offsetWidth;
+    if (anim) a.classList.add(anim);
+  }
+  function updateMood(wr) {
+    const key = wr > 0.8 ? "big" : wr > 0.6 ? "ahead" : wr > 0.4 ? "even" : wr > 0.2 ? "behind" : "lost";
+    const changed = key !== moodKey;
+    moodKey = key;
+    $("rivalMood").textContent = MOODS[key][1];
+    if (changed || lastLine === "think" || Math.random() < 0.35) speak(key, MOODS[key][0], key === "lost" ? "shock" : "bounce");
+    else setFace(MOODS[key][0]);
+  }
+
+  // ---------- 屠龍特效（一次提 5 子以上） ----------
+  function dragonFx(captured, byColor) {
+    const gb = $("goban"), fx = $("fx");
+    captured.forEach(p => stoneEls[p] && stoneEls[p].classList.add("doom"));
+    Sound.play("dragon", captured.length);
+    setTimeout(() => {
+      gb.classList.remove("quake"); void gb.offsetWidth; gb.classList.add("quake");
+      const flash = document.createElement("div"); flash.className = "flash"; fx.appendChild(flash);
+      setTimeout(() => flash.remove(), 600);
+      captured.forEach(p => {
+        const el = stoneEls[p]; stoneEls[p] = null;
+        const color = el && el.classList.contains("b") ? "b" : "w";
+        if (el) el.remove();
+        for (let k = 0; k < 7; k++) {
+          const s = document.createElement("div");
+          s.className = "shard " + color;
+          Object.assign(s.style, pos(p));
+          const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 110;
+          s.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+          s.style.setProperty("--dy", Math.sin(ang) * dist + 30 + "px");
+          s.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+          s.style.animationDelay = Math.random() * 0.12 + "s";
+          fx.appendChild(s);
+          setTimeout(() => s.remove(), 1600);
+        }
+      });
+      const st = document.createElement("div");
+      st.className = "stamp";
+      st.innerHTML = `屠龍！<small>${byColor === BLACK ? "黑棋" : "白棋"}一口氣提 ${captured.length} 子</small>`;
+      fx.appendChild(st);
+      setTimeout(() => st.remove(), 2300);
+    }, 450);
+  }
+
+  // 滑鼠預覽：半透明棋子
+  function showGhost(i) {
+    const g = $("ghost");
+    if (!started || phase !== "play" || busy || isAITurn() || state.board[i] !== EMPTY || !G.isLegal(state, i, state.toPlay)) {
+      g.classList.remove("show"); return;
+    }
+    g.className = "stone ghost show " + (state.toPlay === BLACK ? "b" : "w");
+    Object.assign(g.style, pos(i));
+  }
+  function hideGhost() { $("ghost").classList.remove("show"); }
+
+  // ---------- 面板 ----------
+  function setStatus(html) { $("status").innerHTML = html; }
+  function bump(id, v) {
+    const el = $(id);
+    if (el.textContent !== String(v)) {
+      el.textContent = v; el.classList.add("bump");
+      setTimeout(() => el.classList.remove("bump"), 250);
+    }
+  }
+  function renderInfo() {
+    bump("capBlack", state.caps[BLACK]);
+    bump("capWhite", state.caps[WHITE]);
+    $("moveNum").textContent = state.moveNum;
+    const playing = phase === "play";
+    $("pBlack").classList.toggle("turn", playing && state.toPlay === BLACK);
+    $("pWhite").classList.toggle("turn", playing && state.toPlay === WHITE);
+    if (mode === "ai") {
+      $("nameBlack").textContent = human === BLACK ? "黑棋（你）" : "黑棋（電腦）";
+      $("nameWhite").textContent = human === WHITE ? "白棋（你）" : "白棋（電腦）";
+    } else {
+      $("nameBlack").textContent = "黑棋（玩家 1）";
+      $("nameWhite").textContent = "白棋（玩家 2）";
+    }
+    $("winrateBox").style.visibility = mode === "ai" ? "visible" : "hidden";
+    const myTurn = playing && !busy && !isAITurn();
+    $("btnPass").disabled = !myTurn;
+    $("btnResign").disabled = !(playing && !busy);
+    $("btnUndo").disabled = !history.length || (busy && phase !== "thinking");
+  }
+
+  function toast(msg, red = false, ms = 1200) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.toggle("red", red);
+    t.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove("show"), ms);
+  }
+
+  function addLog(c, m) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="n">${$("log").children.length + 1}</span><span class="who ${c === BLACK ? "b" : "w"}"></span>${posName(m)}`;
+    $("log").appendChild(li);
+    $("log").scrollTop = $("log").scrollHeight;
+  }
+  function rebuildLog() {
+    $("log").innerHTML = "";
+    for (const h of history) addLog(h.color, h.move);
+  }
+
+  // ---------- 遊戲流程 ----------
+  function newGame() {
+    gen++;
+    resetWorker();
+    mode = $("selMode").value;
+    level = +$("selLevel").value;
+    human = +$("selColor").value;
+    state = G.newState();
+    history = [];
+    lastMove = -1;
+    dead = [];
+    phase = "play";
+    busy = false;
+    $("log").innerHTML = "";
+    $("winrate").textContent = "—";
+    $("selLevel").disabled = $("selColor").disabled = mode === "pvp";
+    clearScoring();
+    clearLibs();
+    syncStones();
+    renderInfo();
+    $("rival").classList.toggle("hidden", mode !== "ai");
+    moodKey = "even";
+    $("rivalMood").textContent = "準備中";
+    speak("start", "🙂");
+    Sound.play("start");
+    const g = gen;
+    setTimeout(() => { if (g === gen) nextTurn(); }, 400);
+  }
+
+  function nextTurn() {
+    if (state.passes >= 2) return enterScoring();
+    renderInfo();
+    updateEstimate();
+    if (isAITurn()) aiTurn();
+    else setStatus(mode === "ai" ? `輪到你下（${name(state.toPlay)}）` : `輪到 ${name(state.toPlay)}`);
+  }
+
+  async function aiTurn() {
+    phase = "thinking";
+    renderInfo();
+    setStatus('<span class="spin"></span>電腦思考中…');
+    if (Math.random() < 0.3) speak("think", "🤔", null); else setFace("🤔");
+    const g = gen;
+    const t0 = Date.now();
+    // 對手剛虛手：先數子，如果現在結束電腦會贏，就跟著虛手結束對局
+    if (state.passes === 1 && state.moveNum > 6) {
+      const o = await ask("own", { state: G.clone(state), n: 1000 });
+      if (g !== gen) return;
+      const sc = G.scoreArea(state.board, G.guessDead(state.board, o.ownership));
+      if ((sc.diff > 0) === (state.toPlay === BLACK)) {
+        await new Promise(res => setTimeout(res, 500));
+        if (g !== gen) return;
+        phase = "play";
+        return doPass();
+      }
+    }
+    const r = await ask("think", { state: G.clone(state), opts: LEVELS[level] });
+    const wait = Math.max(0, 500 - (Date.now() - t0));     // 太快時稍等，讓節奏自然
+    await new Promise(res => setTimeout(res, wait));
+    if (g !== gen) return;
+    phase = "play";
+    $("winrate").textContent = Math.round(r.winrate * 100) + "%";
+    $("winrateBox").title = `本手計算了 ${r.playouts} 盤模擬對局（${workers.length || 1} 核心）`;
+    updateMood(r.winrate);
+    if (r.winrate < 0.05 && state.moveNum > 30) return resign(state.toPlay, true);
+    if (r.move === PASS) doPass();
+    else doMove(r.move);
+  }
+
+  function onPoint(i) {
+    if (!started) return;
+    if (phase === "scoring") return toggleDead(i);
+    if (phase !== "play" || busy || isAITurn()) return;
+    if (state.board[i] !== EMPTY) return;
+    const reason = G.illegalReason(state, i, state.toPlay);
+    if (reason) {
+      Sound.play("invalid");
+      toast(reason === "ko" ? "打劫！需先在別處下一手" : "禁著點：不能自殺", true);
+      const gb = $("goban"); gb.classList.remove("shake"); void gb.offsetWidth; gb.classList.add("shake");
+      return;
+    }
+    doMove(i);
+  }
+
+  function doMove(i) {
+    hideGhost();
+    clearLibs();
+    clearEstimate(false);
+    const c = state.toPlay;
+    history.push({ state: G.clone(state), move: i, color: c, lastMove });
+    const r = G.play(state, i, c);
+    lastMove = i;
+    addLog(c, i);
+    busy = true;
+
+    // 落子動畫
+    makeStone(i, c, true);
+    markLast();
+    const rip = document.createElement("div");
+    rip.className = "ripple"; Object.assign(rip.style, pos(i));
+    $("stones").appendChild(rip);
+    setTimeout(() => rip.remove(), 650);
+    Sound.play("place");
+
+    let delay = 350;
+    // 提子動畫：依序消失
+    const byHuman = c === human;
+    if (r.captured.length >= 5) {
+      dragonFx(r.captured, c);
+      speak(byHuman ? "dragonHuman" : "dragonAI", byHuman ? "😭" : "😎", byHuman ? "shock" : "bounce");
+      delay = 2400;
+    } else if (r.captured.length) {
+      speak(byHuman ? "humanCap" : "aiCap", byHuman ? "😱" : "😋", byHuman ? "shock" : "bounce");
+      r.captured.forEach((p, k) => {
+        const el = stoneEls[p]; stoneEls[p] = null;
+        if (!el) return;
+        el.style.animationDelay = (0.12 + k * 0.06) + "s";
+        el.classList.add("captured");
+        setTimeout(() => el.remove(), 900 + k * 60);
+      });
+      Sound.play("capture", r.captured.length);
+      toast(r.captured.length >= 3 ? `提 ${r.captured.length} 子！` : "提子！", false, 900);
+      delay = 650 + r.captured.length * 60;
+    }
+    // 叫吃提示
+    if (r.ataris.length) {
+      setTimeout(() => {
+        for (const p of r.ataris) {
+          const el = stoneEls[p]; if (!el) continue;
+          el.classList.remove("atari"); void el.offsetWidth; el.classList.add("atari");
+          setTimeout(() => el.classList.remove("atari"), 1600);
+        }
+        if (!r.captured.length) {
+          toast("叫吃！", true, 900);
+          speak(byHuman ? "humanAtari" : "aiAtari", byHuman ? "😨" : "😼", byHuman ? "shock" : "bounce");
+        }
+        Sound.play("atari");
+      }, r.captured.length ? 500 : 150);
+      delay = Math.max(delay, 700);
+    }
+    if (r.captured.length >= 5) delay = Math.max(delay, 2400);
+    renderInfo();
+    const g = gen;
+    setTimeout(() => { if (g !== gen) return; busy = false; nextTurn(); }, delay);
+  }
+
+  function doPass() {
+    const c = state.toPlay;
+    history.push({ state: G.clone(state), move: PASS, color: c, lastMove });
+    G.play(state, PASS, c);
+    lastMove = PASS;
+    addLog(c, PASS);
+    markLast();
+    Sound.play("pass");
+    toast(`${who(c)} 虛手 PASS`);
+    speak(c === human ? "humanPass" : "aiPass", c === human ? "🤨" : "😌");
+    busy = true;
+    renderInfo();
+    const g = gen;
+    setTimeout(() => { if (g !== gen) return; busy = false; nextTurn(); }, 1100);
+  }
+
+  function resign(c, isAI = false) {
+    gen++;
+    phase = "over";
+    renderInfo();
+    const winner = 3 - c;
+    const title = mode === "ai" ? (winner === human ? "恭喜你贏了！🎉" : "電腦獲勝！") : `${name(winner)}獲勝！🎉`;
+    const msg = `${name(c)}認輸${isAI ? "（電腦判斷勝率過低）" : ""}\n${name(winner)}中盤勝`;
+    setStatus(`對局結束：${name(winner)}中盤勝`);
+    if (mode === "ai") speak(c === human ? "humanResign" : "aiResign", c === human ? "😎" : "🏳️", c === human ? "bounce" : "shock");
+    finish(title, msg, mode === "ai" ? winner === human : true);
+  }
+
+  // ---------- 計分 ----------
+  async function enterScoring() {
+    clearEstimate(false);
+    phase = "scoring";
+    busy = true;
+    renderInfo();
+    setStatus('<span class="spin"></span>雙方虛手，判斷死活中…');
+    const g = gen;
+    const r = await ask("own", { state: G.clone(state), n: 1500 });
+    if (g !== gen) return;
+    busy = false;
+    dead = G.guessDead(state.board, r.ownership);
+    setStatus("終局：確認死子後按「確認結果」");
+    $("scoringBox").classList.remove("hidden");
+    renderScoring();
+    renderInfo();
+  }
+
+  function toggleDead(i) {
+    if (state.board[i] === EMPTY || busy) return;
+    const g = G.group(state.board, i).stones;
+    const isDead = dead.includes(i);
+    dead = isDead ? dead.filter(p => !g.includes(p)) : dead.concat(g);
+    Sound.play("click");
+    renderScoring();
+  }
+
+  function renderScoring() {
+    const sc = G.scoreArea(state.board, dead);
+    for (let i = 0; i < NN; i++) if (stoneEls[i]) stoneEls[i].classList.toggle("dead", dead.includes(i));
+    const t = $("terr"); t.innerHTML = "";
+    sc.owner.forEach((o, i) => {
+      if (!o || (state.board[i] !== EMPTY && !dead.includes(i))) return;
+      const d = document.createElement("div");
+      d.className = "terr " + (o === BLACK ? "b" : "w");
+      Object.assign(d.style, pos(i));
+      d.style.animationDelay = (i % 9 + Math.floor(i / 9)) * 0.02 + "s";
+      t.appendChild(d);
+    });
+    $("scB").textContent = sc.black;
+    $("scW").textContent = sc.white;
+    const d = sc.diff;
+    $("scResult").textContent = d > 0 ? `黑勝 ${d} 子` : `白勝 ${-d} 子`;
+    return sc;
+  }
+
+  function clearScoring() {
+    $("scoringBox").classList.add("hidden");
+    $("terr").innerHTML = "";
+    for (const el of stoneEls) if (el) el.classList.remove("dead");
+  }
+
+  function confirmScore() {
+    const sc = renderScoring();
+    phase = "over";
+    $("scoringBox").classList.add("hidden");
+    renderInfo();
+    const winner = sc.diff > 0 ? BLACK : WHITE;
+    const margin = Math.abs(sc.diff);
+    const title = mode === "ai" ? (winner === human ? "恭喜你贏了！🎉" : "電腦獲勝！") : `${name(winner)}獲勝！🎉`;
+    setStatus(`對局結束：${name(winner)}勝 ${margin} 子`);
+    if (mode === "ai") speak(winner === human ? "aiLose" : "aiWin", winner === human ? "😭" : "😎", winner === human ? "shock" : "bounce");
+    finish(title, `黑 ${sc.black} 子　白 ${sc.white} 子（含貼目）\n${name(winner)}勝 ${margin} 子`,
+           mode === "ai" ? winner === human : true);
+  }
+
+  function resumePlay() {
+    clearScoring();
+    state.passes = 0;
+    phase = "play";
+    Sound.play("click");
+    nextTurn();
+  }
+
+  // ---------- 形勢判斷 ----------
+  async function updateEstimate() {
+    if (!estOn || phase === "scoring") return;
+    const tok = ++estTok, g = gen, at = state.moveNum;
+    $("estText").innerHTML = '<span class="spin"></span>形勢判斷中…';
+    const r = await ask("own", { state: G.clone(state), n: 700 });
+    if (!estOn || tok !== estTok || g !== gen || at !== state.moveNum || phase === "scoring") return;
+    drawEstimate(r.ownership);
+  }
+
+  function drawEstimate(own) {
+    clearEstimate(false);
+    const layer = $("est");
+    let b = 0, w = 0;
+    own.forEach((v, i) => {
+      if (v > 0.2) b++; else if (v < -0.2) w++;
+      const stone = state.board[i];
+      if (stone !== EMPTY) {
+        // 看起來會被吃掉的子變半透明
+        const sign = stone === BLACK ? 1 : -1;
+        if (v * sign < -0.3 && stoneEls[i]) stoneEls[i].classList.add("weak");
+        return;
+      }
+      if (Math.abs(v) < 0.2) return;
+      const d = document.createElement("div");
+      d.className = "est " + (v > 0 ? "b" : "w");
+      Object.assign(d.style, pos(i));
+      const k = Math.min(1, Math.abs(v));
+      d.style.scale = 0.45 + 0.55 * k;                 // 越確定方塊越大
+      d.style.opacity = 0.35 + 0.65 * k;
+      d.style.animationDelay = ((i % N) + Math.floor(i / N)) * 0.015 + "s";
+      layer.appendChild(d);
+    });
+    const diff = b - w - G.KOMI;
+    $("estText").innerHTML = Math.abs(diff) < 1 ? "形勢：<b>勢均力敵</b>"
+      : `形勢：<b>${diff > 0 ? "黑" : "白"}棋約領先 ${Math.abs(diff)} 目</b>`;
+    $("estBar").style.width = Math.max(5, Math.min(95, b / (b + w + G.KOMI) * 100)) + "%";
+  }
+
+  function clearEstimate(hideBox = true) {
+    $("est").innerHTML = "";
+    for (const el of stoneEls) if (el) el.classList.remove("weak");
+    if (hideBox) $("estBox").classList.add("hidden");
+  }
+
+  function toggleEstimate() {
+    estOn = !estOn;
+    $("btnEst").classList.toggle("on", estOn);
+    Sound.play("click");
+    if (estOn) { $("estBox").classList.remove("hidden"); updateEstimate(); }
+    else { estTok++; clearEstimate(true); }
+  }
+
+  function finish(title, msg, good) {
+    Sound.play(good ? "win" : "lose");
+    if (good) confetti();
+    setTimeout(() => showModal(title, msg, [
+      { text: "再來一局", cls: "primary", fn: newGame },
+      { text: "看棋盤", fn: () => {} },
+    ]), 600);
+  }
+
+  function undo() {
+    if (!history.length || (busy && phase !== "thinking")) return;
+    gen++;
+    resetWorker();
+    clearScoring();
+    let h = history.pop();
+    if (mode === "ai") {
+      while (h.color !== human && history.length) h = history.pop();
+      if (h.color !== human) { newGame(); return; }
+    }
+    state = h.state; lastMove = h.lastMove; dead = [];
+    phase = "play"; busy = false;
+    rebuildLog();
+    clearLibs();
+    syncStones();
+    Sound.play("click");
+    speak("undo", "😤");
+    nextTurn();
+  }
+
+  // ---------- 對話框 ----------
+  function showModal(title, msg, buttons) {
+    $("modalTitle").textContent = title;
+    $("modalMsg").textContent = msg;
+    const box = $("modalBtns"); box.innerHTML = "";
+    for (const b of buttons) {
+      const btn = document.createElement("button");
+      btn.className = "btn " + (b.cls || "");
+      btn.textContent = b.text;
+      btn.onclick = () => { $("modal").classList.remove("show"); Sound.play("click"); b.fn(); };
+      box.appendChild(btn);
+    }
+    $("modal").classList.add("show");
+  }
+
+  function confetti() {
+    const box = $("confetti");
+    const colors = ["#d9a441", "#fff", "#111", "#e5484d", "#3fb27f"];
+    for (let i = 0; i < 80; i++) {
+      const c = document.createElement("i");
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = 2 + Math.random() * 2 + "s";
+      c.style.animationDelay = Math.random() * 0.8 + "s";
+      box.appendChild(c);
+      setTimeout(() => c.remove(), 5000);
+    }
+  }
+
+  // ---------- 事件 ----------
+  function bindEvents() {
+    $("btnStart").onclick = () => {
+      Sound.init(); Sound.startBgm();
+      started = true;
+      $("startScreen").classList.remove("show");
+      newGame();
+    };
+    $("btnRestart").onclick = () => {
+      Sound.play("click");
+      if (!started) return $("btnStart").click();
+      if (phase !== "over" && history.length) {
+        showModal("重新開始", "確定要放棄目前這局，重新開始嗎？", [
+          { text: "確定", cls: "primary", fn: newGame },
+          { text: "取消", fn: () => {} },
+        ]);
+      } else newGame();
+    };
+    $("btnPass").onclick = () => {
+      if (phase !== "play" || busy || isAITurn()) return;
+      doPass();
+    };
+    $("btnUndo").onclick = undo;
+    $("btnResign").onclick = () => {
+      if (!(phase === "play" || phase === "thinking") || busy) return;
+      Sound.play("click");
+      const c = mode === "ai" ? human : state.toPlay;
+      showModal("認輸", `確定要讓${name(c)}認輸嗎？`, [
+        { text: "確定認輸", cls: "primary", fn: () => resign(c) },
+        { text: "取消", fn: () => {} },
+      ]);
+    };
+    $("btnEst").onclick = toggleEstimate;
+    $("btnCustom").onclick = () => $("fileMusic").click();
+    $("fileMusic").onchange = e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      Sound.setCustom(f);
+      $("btnBgm").classList.add("on");
+      Sound.setBgm(true);
+      if (!started) Sound.stopBgm();
+      $("btnCustom").textContent = "🎵 " + (f.name.length > 10 ? f.name.slice(0, 10) + "…" : f.name);
+      $("btnCustom").classList.add("on");
+      $("btnCustomOff").classList.remove("hidden");
+      e.target.value = "";
+    };
+    $("btnCustomOff").onclick = () => {
+      Sound.clearCustom();
+      if (!started) Sound.stopBgm();
+      $("btnCustom").textContent = "🎵 自訂音樂";
+      $("btnCustom").classList.remove("on");
+      $("btnCustomOff").classList.add("hidden");
+    };
+    $("btnConfirm").onclick = () => { Sound.play("click"); confirmScore(); };
+    $("btnResume").onclick = resumePlay;
+    $("btnExit").onclick = () => {
+      Sound.play("click");
+      showModal("離開遊戲", "確定要結束遊戲嗎？", [
+        { text: "確定離開", cls: "primary", fn: exitGame },
+        { text: "取消", fn: () => {} },
+      ]);
+    };
+    $("btnBack").onclick = () => {
+      $("byeScreen").classList.remove("show");
+      started = true;
+      Sound.startBgm();
+      newGame();
+    };
+    ["selMode", "selLevel", "selColor"].forEach(id => $(id).onchange = () => {
+      Sound.play("click");
+      if (started) setStatus("設定已變更，按「重新開始」生效");
+      $("selLevel").disabled = $("selColor").disabled = $("selMode").value === "pvp";
+    });
+    $("btnBgm").onclick = e => {
+      Sound.init();
+      const on = e.currentTarget.classList.toggle("on");
+      Sound.setBgm(on);
+      if (on && started) Sound.startBgm();
+    };
+    $("btnSfx").onclick = e => {
+      Sound.init();
+      Sound.setSfx(e.currentTarget.classList.toggle("on"));
+      Sound.play("click");
+    };
+    $("volume").oninput = e => Sound.setVolume(e.target.value / 100);
+  }
+
+  function exitGame() {
+    gen++;
+    resetWorker();
+    started = false;
+    busy = false;
+    Sound.stopBgm();
+    window.close();
+    $("byeScreen").classList.add("show");
+  }
+
+  // ---------- 啟動 ----------
+  buildBoard();
+  state = G.newState(); history = []; lastMove = -1; phase = "play"; busy = false; dead = [];
+  mode = "ai"; human = BLACK;
+  syncStones();
+  renderInfo();
+  bindEvents();
+})();
+
+</script>
+</body>
+</html>
